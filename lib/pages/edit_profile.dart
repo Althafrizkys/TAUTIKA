@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../helpers.dart';
 
 class EditProfilePage extends StatefulWidget {

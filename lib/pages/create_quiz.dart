@@ -34,6 +34,7 @@ class _CreateQuizPageState extends State<CreateQuizPage> {
   String? _classId;
   List<Map<String, dynamic>> _kelas = [];
   bool _menyimpan = false;
+  bool _dosen = false;
 
   @override
   void initState() {
@@ -56,9 +57,19 @@ class _CreateQuizPageState extends State<CreateQuizPage> {
   Future<void> _muatKelas() async {
     try {
       final data = await db.rpc('kelas_saya');
+      final uid = db.auth.currentUser?.id;
+      final p = uid == null
+          ? null
+          : await db.from('profiles').select('role').eq('id', uid).maybeSingle();
       if (!mounted) return;
+      final dosen = p?['role'] == 'dosen';
       setState(() {
-        _kelas = (data as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _dosen = dosen;
+        if (dosen) _visibilitas = 'kelas';
+        _kelas = (data as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .where((k) => !dosen || k['saya_dosen'] == true)
+            .toList();
       });
     } catch (_) {}
   }
@@ -103,7 +114,7 @@ class _CreateQuizPageState extends State<CreateQuizPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Buat Kuis')),
+      appBar: AppBar(title: Text(_dosen ? 'Buat Kuis Kelas' : 'Buat Kuis Latihan')),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -143,12 +154,15 @@ class _CreateQuizPageState extends State<CreateQuizPage> {
                 border: OutlineInputBorder(),
               ),
               validator: (v) {
-                if (v == null || v.trim().isEmpty) return null;
+                if (v == null || v.trim().isEmpty) {
+                  return _dosen ? 'Kuis kelas wajib punya batas waktu' : null;
+                }
                 final n = int.tryParse(v.trim());
                 return n == null || n < 1 || n > 180 ? 'Isi 1 - 180 menit' : null;
               },
             ),
             const SizedBox(height: 20),
+            if (!_dosen) ...[
             const Text('Visibilitas', style: TextStyle(fontWeight: FontWeight.bold)),
             RadioListTile<String>(
               contentPadding: EdgeInsets.zero,
@@ -165,6 +179,9 @@ class _CreateQuizPageState extends State<CreateQuizPage> {
               groupValue: _visibilitas,
               onChanged: (v) => setState(() => _visibilitas = v!),
             ),
+            ] else
+              const Text('Kuis ini hanya untuk mahasiswa di kelas yang kamu pilih.',
+                  style: TextStyle(color: Colors.grey)),
             if (_visibilitas == 'kelas')
               _kelas.isEmpty
                   ? const Text('Kamu belum bergabung ke kelas mana pun.',

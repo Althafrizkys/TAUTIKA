@@ -192,6 +192,7 @@ class _ClassesPageState extends State<ClassesPage> {
     color: tautikaBlue,
   ),
 ),
+          if (!_isDosen)
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: OutlinedButton.icon(
@@ -219,8 +220,10 @@ class _ClassesPageState extends State<ClassesPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
         children: [
-          const Text(
-            'Temukan materi dan tugas dari kelasmu.',
+          Text(
+            _isDosen
+                ? 'Kelola kelas, materi, dan penilaian tugas mahasiswa.'
+                : 'Temukan materi dan tugas dari kelasmu.',
             style: TextStyle(color: tautikaMuted, fontSize: 13),
           ),
           const SizedBox(height: 18),
@@ -244,13 +247,15 @@ class _ClassesPageState extends State<ClassesPage> {
               }
               final list = snap.data ?? [];
               if (list.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 32),
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32),
                   child: Center(
                     child: Text(
-                      'Belum ada kelas.\nGabung pakai kode kelas dari dosen.',
+                      _isDosen
+                          ? 'Belum ada kelas.\nTekan Buat Kelas untuk membuat kelas pertamamu.'
+                          : 'Belum ada kelas.\nGabung pakai kode kelas dari dosen.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: tautikaMuted),
+                      style: const TextStyle(color: tautikaMuted),
                     ),
                   ),
                 );
@@ -282,13 +287,15 @@ class _ClassesPageState extends State<ClassesPage> {
               color: tautikaPaleBlue,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.info_outline_rounded, color: tautikaBlue),
-                SizedBox(width: 10),
+                const Icon(Icons.info_outline_rounded, color: tautikaBlue),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Gunakan kode kelas dari dosen untuk bergabung ke kelas baru.',
+                    _isDosen
+                        ? 'Bagikan kode kelas ke mahasiswa agar mereka bisa bergabung.'
+                        : 'Gunakan kode kelas dari dosen untuk bergabung ke kelas baru.',
                     style: TextStyle(color: tautikaInk, fontSize: 12),
                   ),
                 ),
