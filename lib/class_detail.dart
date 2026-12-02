@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'pages/classes.dart';
 
 class ClassDetailPage extends StatefulWidget {
@@ -12,13 +14,13 @@ class ClassDetailPage extends StatefulWidget {
 class _ClassDetailPageState extends State<ClassDetailPage> {
   int _tabIndex = 0;
 
-  static const _members = [
-    ('Pak Didi', 'Dosen', Icons.school_rounded),
-    ('Stevani Putri', 'Mahasiswa', Icons.person_rounded),
-    ('Nadrina', 'Mahasiswa', Icons.person_rounded),
-    ('Althaf', 'Mahasiswa', Icons.person_rounded),
-    ('Akmal', 'Mahasiswa', Icons.person_rounded),
-  ];
+  late final Future<List<Map<String, dynamic>>> _anggota = _ambilAnggota();
+
+  Future<List<Map<String, dynamic>>> _ambilAnggota() async {
+    final data = await Supabase.instance.client
+        .rpc('anggota_kelas', params: {'p_class': widget.classItem.id});
+    return List<Map<String, dynamic>>.from(data as List);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +77,28 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
                       Text('Dosen: ${item.lecturer}',
                           style: const TextStyle(
                               color: Colors.white, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      InkWell(
+                        onTap: () {
+                          Clipboard.setData(ClipboardData(text: item.code));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Kode kelas disalin')),
+                          );
+                        },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('Kode: ${item.code}',
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800)),
+                            const SizedBox(width: 6),
+                            const Icon(Icons.copy_rounded,
+                                color: Colors.white, size: 14),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -137,40 +161,62 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
               subtitle: 'Tugas • Dikumpulkan 20 Sep 2026',
             ),
           ] else ...[
-            ..._members.map(
-              (member) => Container(
-                margin: const EdgeInsets.only(bottom: 9),
-                padding: const EdgeInsets.all(13),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: const Color(0xFFE5ECF7)),
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: tautikaPaleBlue,
-                      child: Icon(member.$3, color: tautikaBlue),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _anggota,
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snap.hasError) {
+                  return const Text('Gagal memuat anggota',
+                      style: TextStyle(color: tautikaMuted));
+                }
+                final list = snap.data ?? [];
+                return Column(
+                  children: list.map((m) {
+                    final dosen = m['anggota_role'] == 'dosen';
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 9),
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(color: const Color(0xFFE5ECF7)),
+                      ),
+                      child: Row(
                         children: [
-                          Text(member.$1,
-                              style: const TextStyle(
-                                  color: tautikaInk,
-                                  fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 3),
-                          Text(member.$2,
-                              style: const TextStyle(
-                                  color: tautikaMuted, fontSize: 12)),
+                          CircleAvatar(
+                            backgroundColor: tautikaPaleBlue,
+                            child: Icon(
+                              dosen ? Icons.school_rounded : Icons.person_rounded,
+                              color: tautikaBlue,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(m['anggota_nama'] as String,
+                                    style: const TextStyle(
+                                        color: tautikaInk,
+                                        fontWeight: FontWeight.w700)),
+                                const SizedBox(height: 3),
+                                Text(dosen ? 'Dosen' : 'Mahasiswa',
+                                    style: const TextStyle(
+                                        color: tautikaMuted, fontSize: 12)),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-              ),
+                    );
+                  }).toList(),
+                );
+              },
             ),
           ],
         ],
