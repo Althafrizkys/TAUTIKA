@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:tautika/app_colors.dart';
 import 'package:tautika/helpers.dart';
 import 'package:tautika/models/post.dart';
+import 'package:tautika/pages/quiz_detail.dart';
+import 'package:tautika/pages/quiz_result.dart';
 import 'package:tautika/post_service.dart';
 import 'package:tautika/widgets/post_card.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -290,6 +292,36 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                       ],
                     ),
                   ),
+                ),
+              ],
+              if (p.isKuis) ...[
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => QuizDetailPage(postId: p.id, judul: p.judul),
+                          ),
+                        ),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('Mulai Kuis'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => LeaderboardPage(postId: p.id, judul: p.judul),
+                        ),
+                      ),
+                      icon: const Icon(Icons.leaderboard_outlined),
+                      label: const Text('Peringkat'),
+                    ),
+                  ],
                 ),
               ],
               const Divider(height: 30, color: tautikaBorder),

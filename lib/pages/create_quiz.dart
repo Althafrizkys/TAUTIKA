@@ -1,5 +1,19 @@
 import 'package:flutter/material.dart';
-import 'quiz_detail.dart';
+import 'package:tautika/helpers.dart';
+import 'package:tautika/quiz_service.dart';
+
+class _SoalForm {
+  final pertanyaan = TextEditingController();
+  final opsi = List.generate(4, (_) => TextEditingController());
+  int benar = 0;
+
+  void dispose() {
+    pertanyaan.dispose();
+    for (final c in opsi) {
+      c.dispose();
+    }
+  }
+}
 
 class CreateQuizPage extends StatefulWidget {
   const CreateQuizPage({super.key});
@@ -10,39 +24,81 @@ class CreateQuizPage extends StatefulWidget {
 
 class _CreateQuizPageState extends State<CreateQuizPage> {
   final _formKey = GlobalKey<FormState>();
-  final _titleController = TextEditingController();
-  final _courseController = TextEditingController();
-  final _questionController = TextEditingController();
-  final List<TextEditingController> _optionControllers =
-      List.generate(4, (_) => TextEditingController());
-  int _correctIndex = 0;
+  final _judul = TextEditingController();
+  final _mk = TextEditingController();
+  final _deskripsi = TextEditingController();
+  final _durasi = TextEditingController();
+  final List<_SoalForm> _soal = [_SoalForm()];
+
+  String _visibilitas = 'publik';
+  String? _classId;
+  List<Map<String, dynamic>> _kelas = [];
+  bool _menyimpan = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _muatKelas();
+  }
 
   @override
   void dispose() {
-    _titleController.dispose();
-    _courseController.dispose();
-    _questionController.dispose();
-    for (final controller in _optionControllers) {
-      controller.dispose();
+    _judul.dispose();
+    _mk.dispose();
+    _deskripsi.dispose();
+    _durasi.dispose();
+    for (final s in _soal) {
+      s.dispose();
     }
     super.dispose();
   }
 
-  void _previewQuiz() {
-    if (!_formKey.currentState!.validate()) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => QuizDetailPage(
-          title: _titleController.text.trim(),
-          course: _courseController.text.trim(),
-          question: _questionController.text.trim(),
-          options: _optionControllers.map((c) => c.text.trim()).toList(),
-          correctIndex: _correctIndex,
-        ),
-      ),
-    );
+  Future<void> _muatKelas() async {
+    try {
+      final data = await db.rpc('kelas_saya');
+      if (!mounted) return;
+      setState(() {
+        _kelas = (data as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      });
+    } catch (_) {}
   }
+
+  Future<void> _simpan() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_visibilitas == 'kelas' && _classId == null) {
+      tampilPesan(context, 'Pilih kelas tujuan terlebih dahulu');
+      return;
+    }
+    setState(() => _menyimpan = true);
+    try {
+      await buatKuis(
+        judul: _judul.text,
+        deskripsi: _deskripsi.text,
+        mataKuliah: _mk.text,
+        visibilitas: _visibilitas,
+        classId: _classId,
+        durasiMenit: int.tryParse(_durasi.text.trim()),
+        soal: [
+          for (final s in _soal)
+            {
+              'pertanyaan': s.pertanyaan.text.trim(),
+              'opsi': s.opsi.map((c) => c.text.trim()).toList(),
+              'benar': s.benar,
+            }
+        ],
+      );
+      if (!mounted) return;
+      tampilPesan(context, 'Kuis "${_judul.text.trim()}" berhasil diposting');
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) tampilPesan(context, pesanError(e));
+    } finally {
+      if (mounted) setState(() => _menyimpan = false);
+    }
+  }
+
+  String? _wajib(String? v, String label) =>
+      v == null || v.trim().isEmpty ? '$label wajib diisi' : null;
 
   @override
   Widget build(BuildContext context) {
@@ -53,84 +109,160 @@ class _CreateQuizPageState extends State<CreateQuizPage> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text('Buat kuis pilihan ganda',
+            const Text('Informasi Kuis',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            const Text(
-                'Versi UTS dibuat sederhana: satu soal contoh, empat opsi jawaban.'),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             TextFormField(
-              controller: _titleController,
+              controller: _judul,
               decoration: const InputDecoration(
-                labelText: 'Judul kuis',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) =>
-                  v == null || v.trim().isEmpty ? 'Judul wajib diisi' : null,
+                  labelText: 'Judul kuis', border: OutlineInputBorder()),
+              validator: (v) => _wajib(v, 'Judul'),
             ),
             const SizedBox(height: 14),
             TextFormField(
-              controller: _courseController,
+              controller: _mk,
               decoration: const InputDecoration(
-                labelText: 'Mata kuliah',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) => v == null || v.trim().isEmpty
-                  ? 'Mata kuliah wajib diisi'
-                  : null,
+                  labelText: 'Mata kuliah', border: OutlineInputBorder()),
+              validator: (v) => _wajib(v, 'Mata kuliah'),
             ),
             const SizedBox(height: 14),
             TextFormField(
-              controller: _questionController,
-              maxLines: 3,
+              controller: _deskripsi,
+              maxLines: 2,
               decoration: const InputDecoration(
-                labelText: 'Pertanyaan',
-                border: OutlineInputBorder(),
-                alignLabelWithHint: true,
-              ),
-              validator: (v) => v == null || v.trim().isEmpty
-                  ? 'Pertanyaan wajib diisi'
-                  : null,
+                  labelText: 'Deskripsi (opsional)',
+                  border: OutlineInputBorder(),
+                  alignLabelWithHint: true),
             ),
-            const SizedBox(height: 18),
-            const Text('Pilihan jawaban',
-                style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _durasi,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Batas waktu (menit, kosongkan jika tanpa batas)',
+                border: OutlineInputBorder(),
+              ),
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return null;
+                final n = int.tryParse(v.trim());
+                return n == null || n < 1 || n > 180 ? 'Isi 1 - 180 menit' : null;
+              },
+            ),
+            const SizedBox(height: 20),
+            const Text('Visibilitas', style: TextStyle(fontWeight: FontWeight.bold)),
+            RadioListTile<String>(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Publik'),
+              value: 'publik',
+              groupValue: _visibilitas,
+              onChanged: (v) => setState(() => _visibilitas = v!),
+            ),
+            RadioListTile<String>(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Kelas'),
+              subtitle: const Text('Hanya anggota kelas yang dipilih'),
+              value: 'kelas',
+              groupValue: _visibilitas,
+              onChanged: (v) => setState(() => _visibilitas = v!),
+            ),
+            if (_visibilitas == 'kelas')
+              _kelas.isEmpty
+                  ? const Text('Kamu belum bergabung ke kelas mana pun.',
+                      style: TextStyle(color: Colors.grey))
+                  : DropdownButtonFormField<String>(
+                      initialValue: _classId,
+                      decoration: const InputDecoration(
+                          labelText: 'Pilih kelas', border: OutlineInputBorder()),
+                      items: _kelas
+                          .map((k) => DropdownMenuItem<String>(
+                                value: k['kelas_id'] as String,
+                                child: Text(k['kelas_nama'] as String,
+                                    overflow: TextOverflow.ellipsis),
+                              ))
+                          .toList(),
+                      onChanged: (v) => setState(() => _classId = v),
+                    ),
+            const SizedBox(height: 22),
+            Text('Soal (${_soal.length})',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            ...List.generate(4, (index) {
-              final label = String.fromCharCode(65 + index);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+            for (var i = 0; i < _soal.length; i++) _kartuSoal(i),
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _soal.add(_SoalForm())),
+              icon: const Icon(Icons.add),
+              label: const Text('Tambah Soal'),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _menyimpan ? null : _simpan,
+              child: _menyimpan
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Text('Posting Kuis'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _kartuSoal(int i) {
+    final s = _soal[i];
+    return Card(
+      margin: const EdgeInsets.only(bottom: 14),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text('Soal ${i + 1}',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                const Spacer(),
+                if (_soal.length > 1)
+                  IconButton(
+                    tooltip: 'Hapus soal',
+                    onPressed: () => setState(() => _soal.removeAt(i).dispose()),
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                  ),
+              ],
+            ),
+            TextFormField(
+              controller: s.pertanyaan,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                  labelText: 'Pertanyaan', border: OutlineInputBorder()),
+              validator: (v) => _wajib(v, 'Pertanyaan'),
+            ),
+            const SizedBox(height: 10),
+            const Text('Pilihan jawaban (pilih yang benar)',
+                style: TextStyle(color: Colors.grey, fontSize: 12)),
+            for (var j = 0; j < 4; j++)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
                 child: Row(
                   children: [
                     Radio<int>(
-                      value: index,
-                      groupValue: _correctIndex,
-                      onChanged: (v) => setState(() => _correctIndex = v!),
+                      value: j,
+                      groupValue: s.benar,
+                      onChanged: (v) => setState(() => s.benar = v!),
                     ),
                     Expanded(
                       child: TextFormField(
-                        controller: _optionControllers[index],
+                        controller: s.opsi[j],
                         decoration: InputDecoration(
-                          labelText: 'Opsi $label',
+                          labelText: 'Opsi ${String.fromCharCode(65 + j)}',
                           border: const OutlineInputBorder(),
                         ),
-                        validator: (v) => v == null || v.trim().isEmpty
-                            ? 'Opsi $label wajib diisi'
-                            : null,
+                        validator: (v) => _wajib(v, 'Opsi ${String.fromCharCode(65 + j)}'),
                       ),
                     ),
                   ],
                 ),
-              );
-            }),
-            const Text(
-                'Pilih radio di samping opsi yang merupakan jawaban benar.',
-                style: TextStyle(fontSize: 12, color: Colors.grey)),
-            const SizedBox(height: 18),
-            FilledButton(
-              onPressed: _previewQuiz,
-              child: const Text('Simpan & Lihat Kuis'),
-            ),
+              ),
           ],
         ),
       ),
