@@ -24,7 +24,14 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    perubahanData.addListener(_muat);
     _muat();
+  }
+
+  @override
+  void dispose() {
+    perubahanData.removeListener(_muat);
+    super.dispose();
   }
 
   Future<void> _muat() async {
@@ -457,7 +464,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                             '${_profil?['pengikut'] ?? 0}',
 
-                            "Followers",
+                            "Pengikut",
 
                           ),
 

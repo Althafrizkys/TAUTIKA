@@ -86,6 +86,7 @@ class _CreateClassItemPageState extends State<CreateClassItemPage> {
         lampiranUrl: url,
         lampiranNama: _file?.nama,
       );
+      tandaiBerubah();
       if (!mounted) return;
       tampilPesan(context, _tugas ? 'Tugas kelas berhasil dibuat' : 'Materi berhasil dibagikan');
       Navigator.pop(context);

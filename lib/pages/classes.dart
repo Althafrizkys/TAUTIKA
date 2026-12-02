@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../join_class.dart';
 import '../class_detail.dart';
-import '../notification.dart';
+import '../widgets/lonceng_notif.dart';
 
 
 const Color tautikaBlue = Color(0xFF3478F6);
@@ -177,21 +177,7 @@ class _ClassesPageState extends State<ClassesPage> {
           style: TextStyle(color: tautikaInk, fontWeight: FontWeight.w800),
         ),
         actions: [
-          IconButton(
-  tooltip: 'Notifikasi',
-  onPressed: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const NotificationsPage(),
-      ),
-    );
-  },
-  icon: const Icon(
-    Icons.notifications_none_rounded,
-    color: tautikaBlue,
-  ),
-),
+          const LoncengNotif(warna: tautikaBlue),
           if (!_isDosen)
           Padding(
             padding: const EdgeInsets.only(right: 16),
@@ -267,12 +253,15 @@ class _ClassesPageState extends State<ClassesPage> {
                         padding: const EdgeInsets.only(bottom: 12),
                         child: _ClassCard(
                           item: item,
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ClassDetailPage(classItem: item),
-                            ),
-                          ),
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ClassDetailPage(classItem: item),
+                              ),
+                            );
+                            if (mounted) setState(_muat);
+                          },
                         ),
                       ),
                     )

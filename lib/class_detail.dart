@@ -139,6 +139,7 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
                                 lampiranUrl: url,
                                 lampiranNama: file?.nama,
                               );
+                              tandaiBerubah();
                               if (ctx.mounted) Navigator.pop(ctx);
                             } catch (e) {
                               if (ctx.mounted) tampilPesan(ctx, pesanError(e));
@@ -275,7 +276,7 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
             child: Row(
               children: [
                 _TabButton(
-                  label: 'Materi',
+                  label: 'Materi & Tugas',
                   selected: _tabIndex == 0,
                   onTap: () => setState(() => _tabIndex = 0),
                 ),

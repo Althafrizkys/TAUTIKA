@@ -64,8 +64,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     setState(() => _mengirim = true);
     try {
       await kirimKomentar(_post!.id, teks);
+      tandaiBerubah();
       komentarController.clear();
-      FocusScope.of(context).unfocus();
+      if (mounted) FocusScope.of(context).unfocus();
       final k = await ambilKomentar(_post!.id);
       if (!mounted) return;
       setState(() {
@@ -82,6 +83,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   Future<void> _hapusKomentar(String id) async {
     try {
       await hapusKomentar(id);
+      tandaiBerubah();
       final k = await ambilKomentar(_post!.id);
       if (!mounted) return;
       setState(() {
@@ -102,6 +104,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     });
     try {
       await aturLike(p.id, !awal);
+      tandaiBerubah();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -118,6 +121,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     setState(() => p.sudahSimpan = !awal);
     try {
       await aturSimpan(p.id, !awal);
+      tandaiBerubah();
       if (mounted) {
         tampilPesan(context, awal ? 'Dihapus dari tersimpan' : 'Postingan disimpan');
       }
@@ -159,6 +163,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     if (yakin != true) return;
     try {
       await hapusPost(widget.postId);
+      tandaiBerubah();
       if (!mounted) return;
       tampilPesan(context, 'Postingan dihapus');
       Navigator.pop(context);

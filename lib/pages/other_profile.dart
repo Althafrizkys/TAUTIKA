@@ -48,6 +48,7 @@ class _OtherProfilePageState extends State<OtherProfilePage> {
     setState(() => _proses = true);
     try {
       await aturFollow(widget.userId, target);
+      tandaiBerubah();
       await _muat();
     } catch (e) {
       if (mounted) tampilPesan(context, pesanError(e));

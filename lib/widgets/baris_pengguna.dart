@@ -27,6 +27,7 @@ class _BarisPenggunaState extends State<BarisPengguna> {
     final target = !_ikuti;
     try {
       await aturFollow(_id, target);
+      tandaiBerubah();
       if (mounted) setState(() => _ikuti = target);
     } catch (e) {
       if (mounted) tampilPesan(context, pesanError(e));

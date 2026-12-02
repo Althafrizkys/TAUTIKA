@@ -93,6 +93,7 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
     _timer?.cancel();
     try {
       final hasil = await kirimKuis(widget.postId, _jawaban, _terpakai);
+      tandaiBerubah();
       if (!mounted) return;
       if (otomatis) tampilPesan(context, 'Waktu habis, jawaban dikumpulkan otomatis');
       Navigator.pushReplacement(

@@ -133,3 +133,20 @@ class AvatarBulat extends StatelessWidget {
     );
   }
 }
+
+/// Penanda global: naik setiap ada data yang berubah (komentar, tugas, nilai, dll)
+/// sehingga beranda, profil, dan lonceng notifikasi ikut memuat ulang.
+final ValueNotifier<int> perubahanData = ValueNotifier<int>(0);
+void tandaiBerubah() => perubahanData.value++;
+
+/// "Dr. Budi Santoso, M.Kom" -> "Budi"
+String namaSapaan(String? nama) {
+  final bersih = (nama ?? '').split(',').first.trim();
+  const gelar = {'dr', 'prof', 'ir', 'drs', 'dra', 'h', 'hj', 'kh', 'pak', 'bu'};
+  for (final k in bersih.split(RegExp(r'\s+'))) {
+    final kata = k.replaceAll('.', '').toLowerCase();
+    if (kata.isEmpty || gelar.contains(kata)) continue;
+    return k;
+  }
+  return bersih;
+}

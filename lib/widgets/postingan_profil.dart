@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
+import '../helpers.dart';
 import '../models/post.dart';
 import '../post_service.dart';
 import 'post_card.dart';
@@ -25,13 +26,22 @@ class _PostinganProfilState extends State<PostinganProfil> {
   void initState() {
     super.initState();
     _data = _ambil();
+    perubahanData.addListener(_muat);
+  }
+
+  @override
+  void dispose() {
+    perubahanData.removeListener(_muat);
+    super.dispose();
   }
 
   Future<List<Post>> _ambil() => _tab == 0
       ? ambilPosts(userId: widget.userId)
       : ambilPosts(simpan: true);
 
-  void _muat() => setState(() => _data = _ambil());
+  void _muat() {
+    if (mounted) setState(() => _data = _ambil());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,9 +67,10 @@ class _PostinganProfilState extends State<PostinganProfil> {
           DaftarPost(
             future: _data,
             onRefresh: _muat,
+            onSimpanBerubah: _tab == 1 ? _muat : null,
             kosong: _tab == 0
                 ? 'Belum ada postingan.'
-                : 'Belum ada postingan tersimpan.',
+                : 'Belum ada postingan tersimpan.\nTekan ikon simpan di postingan mana pun.',
           ),
         ],
       ),
@@ -71,6 +82,7 @@ class _PostinganProfilState extends State<PostinganProfil> {
     return Expanded(
       child: InkWell(
         onTap: () {
+          if (_tab == idx) return;
           _tab = idx;
           _muat();
         },
