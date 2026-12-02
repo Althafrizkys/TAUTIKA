@@ -1,221 +1,187 @@
-
 import 'package:flutter/material.dart';
+
 import 'app_colors.dart';
+import 'helpers.dart';
+import 'pages/other_profile.dart';
+import 'pages/task_detail.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
 
   @override
-  State<NotificationsPage> createState() =>
-      _NotificationsPageState();
+  State<NotificationsPage> createState() => _NotificationsPageState();
 }
 
 class _NotificationsPageState extends State<NotificationsPage> {
-  final List<_Notice> _notices = [
-    _Notice(
-      title: 'Materi baru ditambahkan',
-      description:
-          'Pak Didi menambahkan materi Pengenalan Flutter di kelas PBM 5D.',
-      time: '10 menit lalu',
-      icon: Icons.menu_book_rounded,
-    ),
-    _Notice(
-      title: 'Berhasil bergabung ke kelas',
-      description:
-          'Kamu sudah bergabung ke kelas Data Mining 5D.',
-      time: '1 jam lalu',
-      icon: Icons.check_circle_outline_rounded,
-    ),
-    _Notice(
-      title: 'Nadrina mengikuti kamu',
-      description:
-          'Nadrina mulai mengikuti profil TAUTIKA kamu.',
-      time: '3 jam lalu',
-      icon: Icons.person_add_alt_1_rounded,
-    ),
-    _Notice(
-      title: 'Tugas diperbarui',
-      description:
-          'Informasi tugas UI Wireframe telah diperbarui.',
-      time: 'Kemarin',
-      icon: Icons.assignment_outlined,
-    ),
-  ];
+  late Future<List<List<Map<String, dynamic>>>> _data = _ambil();
 
-  void _markAllRead() {
-    setState(() {
-      for (final notice in _notices) {
-        notice.isRead = true;
-      }
-    });
+  Future<List<List<Map<String, dynamic>>>> _ambil() async {
+    final notif = await db
+        .from('notifications')
+        .select()
+        .order('created_at', ascending: false)
+        .limit(50);
+    final dl = await db.rpc('deadline_mendatang');
+    return [
+      (notif as List).map((e) => Map<String, dynamic>.from(e as Map)).toList(),
+      (dl as List).map((e) => Map<String, dynamic>.from(e as Map)).toList(),
+    ];
   }
+
+  void _muat() => setState(() => _data = _ambil());
+
+  Future<void> _bacaSemua() async {
+    try {
+      await db.from('notifications').update({'dibaca': true}).eq('dibaca', false);
+      _muat();
+    } catch (e) {
+      if (mounted) tampilPesan(context, pesanError(e));
+    }
+  }
+
+  Future<void> _buka(Map<String, dynamic> n) async {
+    try {
+      if (n['dibaca'] != true) {
+        await db.from('notifications').update({'dibaca': true}).eq('id', n['id'] as String);
+      }
+    } catch (_) {}
+    final ref = n['ref_id'] as String?;
+    if (!mounted) return;
+    if (ref != null && n['tipe'] == 'follow') {
+      await Navigator.push(
+          context, MaterialPageRoute(builder: (_) => OtherProfilePage(userId: ref)));
+    } else if (ref != null && n['tipe'] == 'komentar') {
+      await Navigator.push(
+          context, MaterialPageRoute(builder: (_) => TaskDetailPage(postId: ref)));
+    }
+    _muat();
+  }
+
+  IconData _ikon(String tipe) => switch (tipe) {
+        'follow' => Icons.person_add_alt_1_rounded,
+        'komentar' => Icons.chat_bubble_outline_rounded,
+        'kelas' => Icons.class_outlined,
+        'nilai' => Icons.grade_outlined,
+        _ => Icons.notifications_none_rounded,
+      };
 
   @override
   Widget build(BuildContext context) {
-    final unread =
-        _notices.where((notice) => !notice.isRead).length;
-
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FD),
+      backgroundColor: tautikaBackground,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        foregroundColor: tautikaInk,
         elevation: 0,
-        leading: IconButton(
-          tooltip: 'Kembali',
-          icon: const Icon(
-            Icons.arrow_back_rounded,
-            color: tautikaInk,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Notifikasi',
-          style: TextStyle(
-            color: tautikaInk,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
+        title: const Text('Notifikasi',
+            style: TextStyle(fontWeight: FontWeight.bold, color: tautikaInk)),
         actions: [
-          TextButton(
-            onPressed: unread == 0 ? null : _markAllRead,
-            child: const Text('Tandai semua dibaca'),
-          ),
+          TextButton(onPressed: _bacaSemua, child: const Text('Tandai dibaca')),
         ],
       ),
-      body: _notices.isEmpty
-          ? const Center(
-              child: Text('Belum ada notifikasi'),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                16, 16, 16, 28,
-              ),
+      body: FutureBuilder<List<List<Map<String, dynamic>>>>(
+        future: _data,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) return Center(child: Text(pesanError(snap.error!)));
+          final notif = snap.data![0];
+          final deadline = snap.data![1];
+          if (notif.isEmpty && deadline.isEmpty) {
+            return const Center(
+              child: Text('Belum ada notifikasi.', style: TextStyle(color: tautikaMuted)),
+            );
+          }
+          return RefreshIndicator(
+            onRefresh: () async {
+              _muat();
+              await _data;
+            },
+            child: ListView(
+              padding: const EdgeInsets.all(16),
               children: [
-                if (unread > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      '$unread notifikasi belum dibaca',
-                      style: const TextStyle(
-                        color: tautikaMuted,
-                        fontSize: 12,
+                if (deadline.isNotEmpty) ...[
+                  const Text('Deadline 7 hari ke depan',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  const SizedBox(height: 8),
+                  for (final d in deadline)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF3DD),
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                    ),
-                  ),
-                ..._notices.map(
-                  (notice) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          notice.isRead = true;
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(
-                          color: notice.isRead
-                              ? Colors.white
-                              : const Color(0xFFF0F5FF),
-                          borderRadius:
-                              BorderRadius.circular(16),
-                          border: Border.all(
-                            color: notice.isRead
-                                ? const Color(0xFFE5ECF7)
-                                : const Color(0xFFD5E4FF),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.alarm_rounded, color: Color(0xFFB7791F)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${d['judul']}',
+                                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                                Text(
+                                  '${d['kelas_nama']} • ${tanggalIndo(d['deadline'] as String?, denganJam: true)}',
+                                  style: const TextStyle(color: tautikaMuted, fontSize: 12),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: tautikaPaleBlue,
-                                borderRadius:
-                                    BorderRadius.circular(13),
-                              ),
-                              child: Icon(
-                                notice.icon,
-                                color: tautikaBlue,
-                              ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                ],
+                if (notif.isNotEmpty)
+                  const Text('Aktivitas',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                const SizedBox(height: 8),
+                for (final n in notif)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => _buka(n),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: n['dibaca'] == true ? Colors.white : tautikaPaleBlue,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: tautikaBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor: Colors.white,
+                            child: Icon(_ikon('${n['tipe']}'), color: tautikaBlue),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${n['judul']}',
+                                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 2),
+                                Text('${n['isi']}',
+                                    style: const TextStyle(color: Color(0xFF596579))),
+                                const SizedBox(height: 4),
+                                Text(waktuLalu(n['created_at'] as String?),
+                                    style: const TextStyle(color: tautikaMuted, fontSize: 11)),
+                              ],
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    notice.title,
-                                    style: const TextStyle(
-                                      color: tautikaInk,
-                                      fontWeight:
-                                          FontWeight.w800,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    notice.description,
-                                    style: const TextStyle(
-                                      color: tautikaMuted,
-                                      fontSize: 12,
-                                      height: 1.45,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    notice.time,
-                                    style: const TextStyle(
-                                      color: tautikaMuted,
-                                      fontSize: 10,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (!notice.isRead)
-                              Container(
-                                width: 8,
-                                height: 8,
-                                margin: const EdgeInsets.only(
-                                  top: 5,
-                                  left: 8,
-                                ),
-                                decoration: const BoxDecoration(
-                                  color: tautikaBlue,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ),
               ],
             ),
+          );
+        },
+      ),
     );
   }
-}
-
-class _Notice {
-  _Notice({
-    required this.title,
-    required this.description,
-    required this.time,
-    required this.icon,
-    this.isRead = false,
-  });
-
-  final String title;
-  final String description;
-  final String time;
-  final IconData icon;
-  bool isRead;
 }

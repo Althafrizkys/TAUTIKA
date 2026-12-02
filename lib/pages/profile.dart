@@ -7,6 +7,7 @@ import 'followers.dart';
 import 'following.dart';
 import 'user_list.dart';
 import 'login.dart';
+import '../user_service.dart';
 import '../widgets/postingan_profil.dart';
 
 
@@ -30,7 +31,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final uid = db.auth.currentUser?.id;
     if (uid == null) return;
     try {
-      final p = await db.from('profiles').select().eq('id', uid).maybeSingle();
+      final p = await profilStatistik(uid);
       if (mounted) setState(() => _profil = p);
     } catch (_) {}
   }
@@ -416,9 +417,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
                         statistic(
 
-                          "6",
+                          '${_profil?['postingan'] ?? 0}',
 
-                          "Tugas",
+                          'Postingan',
 
                         ),
 
@@ -454,7 +455,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                           statistic(
 
-                            "4",
+                            '${_profil?['pengikut'] ?? 0}',
 
                             "Followers",
 
@@ -495,7 +496,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                           statistic(
 
-                            "4",
+                            '${_profil?['mengikuti'] ?? 0}',
 
                             "Mengikuti",
 
