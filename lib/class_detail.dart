@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'class_item_detail.dart';
+import 'class_service.dart';
+import 'helpers.dart';
 import 'pages/classes.dart';
 
 class ClassDetailPage extends StatefulWidget {
@@ -15,11 +18,145 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
   int _tabIndex = 0;
 
   late final Future<List<Map<String, dynamic>>> _anggota = _ambilAnggota();
+  late Future<List<Map<String, dynamic>>> _items = ambilItemKelas(widget.classItem.id);
+
+  void _muatItem() => setState(() => _items = ambilItemKelas(widget.classItem.id));
+
 
   Future<List<Map<String, dynamic>>> _ambilAnggota() async {
     final data = await Supabase.instance.client
         .rpc('anggota_kelas', params: {'p_class': widget.classItem.id});
     return List<Map<String, dynamic>>.from(data as List);
+  }
+
+
+  String _subJudul(Map<String, dynamic> it, bool dosen) {
+    final tugas = it['tipe'] == 'tugas';
+    if (!tugas) return 'Materi • ${tanggalIndo(it['created_at'] as String?)}';
+    final dl = it['deadline'] as String?;
+    final batas = dl == null ? 'Tanpa deadline' : 'Deadline ${tanggalIndo(dl)}';
+    if (dosen) return 'Tugas • $batas • ${it['jumlah_kumpul']} terkumpul';
+    final status = it['nilai'] != null
+        ? 'Nilai ${it['nilai']}'
+        : (it['sudah_kumpul'] == true ? 'Sudah dikumpulkan' : 'Belum dikumpulkan');
+    return 'Tugas • $batas • $status';
+  }
+
+  Future<void> _tambahItem() async {
+    final judul = TextEditingController();
+    final desk = TextEditingController();
+    String tipe = 'materi';
+    DateTime? deadline;
+    FilePilihan? file;
+    bool simpan = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Tambah ke Kelas',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'materi', label: Text('Materi')),
+                    ButtonSegment(value: 'tugas', label: Text('Tugas')),
+                  ],
+                  selected: {tipe},
+                  onSelectionChanged: (v) => setS(() => tipe = v.first),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: judul,
+                  decoration: const InputDecoration(
+                      labelText: 'Judul', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: desk,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                      labelText: 'Deskripsi', border: OutlineInputBorder()),
+                ),
+                if (tipe == 'tugas') ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final d = await showDatePicker(
+                        context: ctx,
+                        initialDate: DateTime.now().add(const Duration(days: 7)),
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                      );
+                      if (d == null || !ctx.mounted) return;
+                      final w = await showTimePicker(
+                          context: ctx, initialTime: const TimeOfDay(hour: 23, minute: 59));
+                      setS(() => deadline = DateTime(
+                          d.year, d.month, d.day, w?.hour ?? 23, w?.minute ?? 59));
+                    },
+                    icon: const Icon(Icons.event_rounded),
+                    label: Text(deadline == null
+                        ? 'Atur deadline'
+                        : tanggalIndo(deadline!.toIso8601String(), denganJam: true)),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final f = await pilihFile();
+                    if (f != null) setS(() => file = f);
+                  },
+                  icon: const Icon(Icons.attach_file_rounded),
+                  label: Text(file?.nama ?? 'Lampirkan file (opsional)'),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: simpan
+                        ? null
+                        : () async {
+                            if (judul.text.trim().isEmpty) {
+                              tampilPesan(ctx, 'Judul wajib diisi');
+                              return;
+                            }
+                            setS(() => simpan = true);
+                            try {
+                              String? url;
+                              if (file != null) url = await unggahFile('lampiran', file!);
+                              await buatItemKelas(
+                                classId: widget.classItem.id,
+                                tipe: tipe,
+                                judul: judul.text,
+                                deskripsi: desk.text,
+                                deadline: tipe == 'tugas' ? deadline : null,
+                                lampiranUrl: url,
+                                lampiranNama: file?.nama,
+                              );
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            } catch (e) {
+                              if (ctx.mounted) tampilPesan(ctx, pesanError(e));
+                              setS(() => simpan = false);
+                            }
+                          },
+                    child: Text(simpan ? 'Menyimpan...' : 'Simpan'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    judul.dispose();
+    desk.dispose();
+    if (mounted) _muatItem();
   }
 
   @override
@@ -116,11 +253,14 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
-                child: _StatCard(
-                  icon: Icons.folder_open_rounded,
-                  label: 'Materi & Tugas',
-                  value: '2',
+              Expanded(
+                child: FutureBuilder<List<Map<String, dynamic>>>(
+                  future: _items,
+                  builder: (context, snap) => _StatCard(
+                    icon: Icons.folder_open_rounded,
+                    label: 'Materi & Tugas',
+                    value: snap.hasData ? '${snap.data!.length}' : '-',
+                  ),
                 ),
               ),
             ],
@@ -149,16 +289,67 @@ class _ClassDetailPageState extends State<ClassDetailPage> {
           ),
           const SizedBox(height: 15),
           if (_tabIndex == 0) ...[
-            _MaterialCard(
-              icon: Icons.menu_book_rounded,
-              title: 'Pengenalan Flutter',
-              subtitle: 'Materi • PDF • 12 Sep 2026',
-            ),
-            const SizedBox(height: 10),
-            _MaterialCard(
-              icon: Icons.assignment_outlined,
-              title: 'Tugas UI Wireframe',
-              subtitle: 'Tugas • Dikumpulkan 20 Sep 2026',
+            if (item.sayaDosen)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: FilledButton.icon(
+                  onPressed: _tambahItem,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Tambah Materi / Tugas'),
+                ),
+              ),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _items,
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snap.hasError) {
+                  return Text('Gagal memuat: ${pesanError(snap.error!)}',
+                      style: const TextStyle(color: tautikaMuted));
+                }
+                final list = snap.data ?? [];
+                if (list.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(
+                      child: Text('Belum ada materi atau tugas.',
+                          style: TextStyle(color: tautikaMuted)),
+                    ),
+                  );
+                }
+                return Column(
+                  children: [
+                    for (final it in list)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ClassItemDetailPage(
+                                    item: it, sayaDosen: item.sayaDosen),
+                              ),
+                            );
+                            _muatItem();
+                          },
+                          child: _MaterialCard(
+                            icon: it['tipe'] == 'tugas'
+                                ? Icons.assignment_outlined
+                                : Icons.menu_book_rounded,
+                            title: it['judul'] as String,
+                            subtitle: _subJudul(it, item.sayaDosen),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ] else ...[
             FutureBuilder<List<Map<String, dynamic>>>(
