@@ -298,6 +298,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                 const SizedBox(height: 16),
                 Row(
                   children: [
+                    if (!p.milikSaya)
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: () => Navigator.push(
@@ -310,7 +311,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                         label: const Text('Mulai Kuis'),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    if (!p.milikSaya) const SizedBox(width: 10),
                     OutlinedButton.icon(
                       onPressed: () => Navigator.push(
                         context,
@@ -319,7 +320,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                         ),
                       ),
                       icon: const Icon(Icons.leaderboard_outlined),
-                      label: const Text('Peringkat'),
+                      label: Text(p.milikSaya ? 'Lihat Hasil Peserta' : 'Peringkat'),
                     ),
                   ],
                 ),
