@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'pages/classes.dart';
 
 class JoinClassPage extends StatefulWidget {
@@ -11,6 +12,7 @@ class JoinClassPage extends StatefulWidget {
 class _JoinClassPageState extends State<JoinClassPage> {
   final _formKey = GlobalKey<FormState>();
   final _codeController = TextEditingController();
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -18,17 +20,30 @@ class _JoinClassPageState extends State<JoinClassPage> {
     super.dispose();
   }
 
-  void _joinClass() {
+  void _pesan(String teks) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(teks), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  Future<void> _joinClass() async {
     if (!_formKey.currentState!.validate()) return;
     final code = _codeController.text.trim().toUpperCase();
+    setState(() => _loading = true);
 
-    // Demo UI: kelas belum disimpan ke database/backend.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Kode "$code" valid untuk demo. Sambungkan backend agar kelas tersimpan.'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    try {
+      await Supabase.instance.client
+          .rpc('gabung_kelas', params: {'p_kode': code});
+      if (!mounted) return;
+      _pesan('Berhasil bergabung ke kelas');
+      Navigator.pop(context);
+    } on PostgrestException catch (e) {
+      _pesan(e.message);
+    } catch (_) {
+      _pesan('Terjadi kesalahan, cek koneksi internet');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -93,7 +108,7 @@ class _JoinClassPageState extends State<JoinClassPage> {
                     controller: _codeController,
                     textCapitalization: TextCapitalization.characters,
                     decoration: InputDecoration(
-                      hintText: 'Contoh: PBM5D-2026',
+                      hintText: 'Contoh: A1B2C3',
                       filled: true,
                       fillColor: const Color(0xFFFAFBFE),
                       prefixIcon: const Icon(Icons.key_rounded,
@@ -124,7 +139,7 @@ class _JoinClassPageState extends State<JoinClassPage> {
                     width: double.infinity,
                     height: 50,
                     child: ElevatedButton(
-                      onPressed: _joinClass,
+                      onPressed: _loading ? null : _joinClass,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: tautikaBlue,
                         foregroundColor: Colors.white,

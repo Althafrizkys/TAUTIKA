@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../join_class.dart';
 import '../class_detail.dart';
 import '../notification.dart';
@@ -11,56 +12,162 @@ const Color tautikaMuted = Color(0xFF718096);
 
 class ClassItem {
   const ClassItem({
+    required this.id,
     required this.title,
     required this.code,
     required this.lecturer,
     required this.members,
     required this.icon,
     required this.color,
+    this.description = '',
+    this.sayaDosen = false,
   });
 
+  final String id;
   final String title;
   final String code;
   final String lecturer;
   final int members;
+  final String description;
+  final bool sayaDosen;
   final IconData icon;
   final Color color;
+
+  factory ClassItem.fromMap(Map<String, dynamic> m, int index) {
+    const gaya = [
+      (Icons.phone_android_rounded, Color(0xFF3478F6)),
+      (Icons.analytics_rounded, Color(0xFF24A89A)),
+      (Icons.lightbulb_outline_rounded, Color(0xFF8B65D9)),
+      (Icons.menu_book_rounded, Color(0xFFEF8A3D)),
+    ];
+    final g = gaya[index % gaya.length];
+    return ClassItem(
+      id: m['kelas_id'] as String,
+      title: m['kelas_nama'] as String,
+      code: m['kelas_kode'] as String,
+      lecturer: m['dosen_nama'] as String,
+      members: (m['jumlah_anggota'] as num).toInt(),
+      description: (m['kelas_deskripsi'] ?? '') as String,
+      sayaDosen: (m['saya_dosen'] ?? false) as bool,
+      icon: g.$1,
+      color: g.$2,
+    );
+  }
 }
 
-class ClassesPage extends StatelessWidget {
+class ClassesPage extends StatefulWidget {
   const ClassesPage({super.key});
 
-  static const List<ClassItem> demoClasses = [
-    ClassItem(
-      title: 'Pemrograman Berbasis Mobile',
-      code: 'PBM 5D',
-      lecturer: 'Pak Didi',
-      members: 32,
-      icon: Icons.phone_android_rounded,
-      color: Color(0xFF3478F6),
-    ),
-    ClassItem(
-      title: 'Data Mining',
-      code: 'DM 5D',
-      lecturer: 'Bu Rina',
-      members: 28,
-      icon: Icons.analytics_rounded,
-      color: Color(0xFF24A89A),
-    ),
-    ClassItem(
-      title: 'Technopreneurship',
-      code: 'TP 5D',
-      lecturer: 'Pak Budi',
-      members: 24,
-      icon: Icons.lightbulb_outline_rounded,
-      color: Color(0xFF8B65D9),
-    ),
-  ];
+  @override
+  State<ClassesPage> createState() => _ClassesPageState();
+}
+
+class _ClassesPageState extends State<ClassesPage> {
+  late Future<List<ClassItem>> _kelas;
+  bool _isDosen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+    _cekRole();
+  }
+
+  void _muat() {
+    _kelas = _ambilKelas();
+  }
+
+  Future<List<ClassItem>> _ambilKelas() async {
+    final data = await Supabase.instance.client.rpc('kelas_saya');
+    final list = List<Map<String, dynamic>>.from(data as List);
+    return [
+      for (var i = 0; i < list.length; i++) ClassItem.fromMap(list[i], i),
+    ];
+  }
+
+  Future<void> _cekRole() async {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final p = await Supabase.instance.client
+          .from('profiles')
+          .select('role')
+          .eq('id', uid)
+          .maybeSingle();
+      if (mounted && p != null) {
+        setState(() => _isDosen = p['role'] == 'dosen');
+      }
+    } catch (_) {}
+  }
+
+  void _pesan(String teks) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
+  }
+
+  Future<void> _buatKelas() async {
+    final namaC = TextEditingController();
+    final deskC = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Buat Kelas'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: namaC,
+              decoration: const InputDecoration(labelText: 'Nama mata kuliah'),
+            ),
+            TextField(
+              controller: deskC,
+              decoration: const InputDecoration(labelText: 'Deskripsi (opsional)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Buat'),
+          ),
+        ],
+      ),
+    );
+    final nama = namaC.text.trim();
+    final desk = deskC.text.trim();
+    if (ok != true || nama.isEmpty) return;
+
+    try {
+      await Supabase.instance.client.rpc(
+        'buat_kelas',
+        params: {'p_nama': nama, 'p_deskripsi': desk},
+      );
+      if (!mounted) return;
+      _pesan('Kelas berhasil dibuat');
+      setState(_muat);
+    } on PostgrestException catch (e) {
+      if (mounted) _pesan(e.message);
+    } catch (_) {
+      if (mounted) _pesan('Terjadi kesalahan, cek koneksi internet');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FD),
+      floatingActionButton: _isDosen
+          ? FloatingActionButton.extended(
+              onPressed: _buatKelas,
+              backgroundColor: tautikaBlue,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Buat Kelas'),
+            )
+          : null,
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
@@ -88,10 +195,13 @@ class ClassesPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: OutlinedButton.icon(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const JoinClassPage()),
-              ),
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const JoinClassPage()),
+                );
+                if (mounted) setState(_muat);
+              },
               icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text('Gabung Kelas'),
               style: OutlinedButton.styleFrom(
@@ -114,19 +224,56 @@ class ClassesPage extends StatelessWidget {
             style: TextStyle(color: tautikaMuted, fontSize: 13),
           ),
           const SizedBox(height: 18),
-          ...demoClasses.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _ClassCard(
-                item: item,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ClassDetailPage(classItem: item),
+          FutureBuilder<List<ClassItem>>(
+            future: _kelas,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (snap.hasError) {
+                return Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    'Gagal memuat kelas.\n${snap.error}',
+                    style: const TextStyle(color: tautikaMuted),
                   ),
-                ),
-              ),
-            ),
+                );
+              }
+              final list = snap.data ?? [];
+              if (list.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 32),
+                  child: Center(
+                    child: Text(
+                      'Belum ada kelas.\nGabung pakai kode kelas dari dosen.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: tautikaMuted),
+                    ),
+                  ),
+                );
+              }
+              return Column(
+                children: list
+                    .map(
+                      (item) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _ClassCard(
+                          item: item,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ClassDetailPage(classItem: item),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              );
+            },
           ),
           const SizedBox(height: 8),
           Container(
