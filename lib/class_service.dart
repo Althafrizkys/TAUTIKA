@@ -56,3 +56,7 @@ Future<void> beriNilai(String subId, int nilai, String feedback) async {
     'p_feedback': feedback,
   });
 }
+
+/// Materi & tugas dari semua kelas yang diikuti (atau satu item jika [itemId] diisi).
+Future<List<Map<String, dynamic>>> ambilItemSaya({String? itemId, int limit = 50}) async =>
+    _daftar(await db.rpc('item_kelas_saya', params: {'p_item': itemId, 'p_limit': limit}));

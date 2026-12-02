@@ -75,6 +75,7 @@ class _UploadTaskPageState extends State<UploadTaskPage> {
         lampiranUrl: url,
         lampiranNama: _file?.nama,
       );
+      tandaiBerubah();
       if (!mounted) return;
       tampilPesan(context, 'Tugas "${_titleController.text.trim()}" berhasil diposting');
       Navigator.pop(context);

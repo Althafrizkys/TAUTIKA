@@ -98,6 +98,7 @@ class _CreateQuizPageState extends State<CreateQuizPage> {
             }
         ],
       );
+      tandaiBerubah();
       if (!mounted) return;
       tampilPesan(context, 'Kuis "${_judul.text.trim()}" berhasil diposting');
       Navigator.pop(context);

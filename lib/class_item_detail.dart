@@ -78,6 +78,7 @@ class _ClassItemDetailPageState extends State<ClassItemDetailPage> {
       await kumpulTugas(_itemId, _catatan.text, url: url, nama: nama);
       _file = null;
       await _muat();
+      tandaiBerubah();
       if (mounted) tampilPesan(context, 'Tugas berhasil dikumpulkan');
     } catch (e) {
       if (mounted) tampilPesan(context, pesanError(e));
@@ -125,7 +126,34 @@ class _ClassItemDetailPageState extends State<ClassItemDetailPage> {
     }
     try {
       await beriNilai(s['sub_id'] as String, n, feedback);
+      tandaiBerubah();
       await _muat();
+    } catch (e) {
+      if (mounted) tampilPesan(context, pesanError(e));
+    }
+  }
+
+  Future<void> _hapus() async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_tugas ? 'Hapus tugas?' : 'Hapus materi?'),
+        content: Text(_tugas
+            ? 'Semua pengumpulan dan nilai mahasiswa untuk tugas ini ikut terhapus.'
+            : 'Materi ini akan dihapus dari kelas.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hapus')),
+        ],
+      ),
+    );
+    if (yakin != true) return;
+    try {
+      await hapusItemKelas(_itemId);
+      tandaiBerubah();
+      if (!mounted) return;
+      tampilPesan(context, 'Berhasil dihapus');
+      Navigator.pop(context);
     } catch (e) {
       if (mounted) tampilPesan(context, pesanError(e));
     }
@@ -142,6 +170,14 @@ class _ClassItemDetailPageState extends State<ClassItemDetailPage> {
         title: Text(_tugas ? 'Detail Tugas' : 'Detail Materi',
             style: const TextStyle(color: tautikaInk, fontWeight: FontWeight.w800)),
         iconTheme: const IconThemeData(color: tautikaInk),
+        actions: [
+          if (widget.sayaDosen)
+            IconButton(
+              tooltip: 'Hapus',
+              onPressed: _hapus,
+              icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+            ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(18),
@@ -149,6 +185,9 @@ class _ClassItemDetailPageState extends State<ClassItemDetailPage> {
           Text(it['judul'] as String,
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: tautikaInk)),
           const SizedBox(height: 6),
+          if (it['kelas_nama'] != null)
+            Text('Kelas ${it['kelas_nama']}',
+                style: const TextStyle(color: tautikaBlue, fontWeight: FontWeight.w600)),
           Text('Diposting ${tanggalIndo(it['created_at'] as String?)}',
               style: const TextStyle(color: tautikaMuted, fontSize: 12)),
           if (deadline != null) ...[

@@ -33,12 +33,15 @@ class LabelKategori extends StatelessWidget {
 
 /// Kartu postingan yang dipakai di beranda dan pencarian.
 class PostCard extends StatefulWidget {
-  const PostCard({super.key, required this.post, required this.onKembali});
+  const PostCard({super.key, required this.post, required this.onKembali, this.onSimpanBerubah});
 
   final Post post;
 
   /// Dipanggil setelah user kembali dari halaman detail (untuk refresh daftar).
   final VoidCallback onKembali;
+
+  /// Dipanggil setelah status simpan berubah (dipakai tab Tersimpan).
+  final VoidCallback? onSimpanBerubah;
 
   @override
   State<PostCard> createState() => _PostCardState();
@@ -71,8 +74,9 @@ class _PostCardState extends State<PostCard> {
     try {
       await aturSimpan(p.id, !awal);
       if (mounted) {
-        tampilPesan(context, awal ? 'Dihapus dari tersimpan' : 'Disimpan');
+        tampilPesan(context, awal ? 'Dihapus dari tersimpan' : 'Disimpan ke tab Tersimpan di profil');
       }
+      widget.onSimpanBerubah?.call();
     } catch (e) {
       if (!mounted) return;
       setState(() => p.sudahSimpan = awal);
@@ -268,11 +272,13 @@ class DaftarPost extends StatelessWidget {
     required this.future,
     required this.onRefresh,
     this.kosong = 'Belum ada postingan.',
+    this.onSimpanBerubah,
   });
 
   final Future<List<Post>> future;
   final VoidCallback onRefresh;
   final String kosong;
+  final VoidCallback? onSimpanBerubah;
 
   @override
   Widget build(BuildContext context) {
@@ -311,7 +317,12 @@ class DaftarPost extends StatelessWidget {
         return Column(
           children: [
             for (final p in list)
-              PostCard(key: ValueKey(p.id), post: p, onKembali: onRefresh),
+              PostCard(
+                key: ValueKey(p.id),
+                post: p,
+                onKembali: onRefresh,
+                onSimpanBerubah: onSimpanBerubah,
+              ),
           ],
         );
       },
