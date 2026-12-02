@@ -1,565 +1,62 @@
 import 'package:flutter/material.dart';
-import 'other_profile.dart';
+import 'package:tautika/app_colors.dart';
+import 'package:tautika/helpers.dart';
+import 'package:tautika/user_service.dart';
+import 'package:tautika/widgets/baris_pengguna.dart';
 
-import '../app_colors.dart';
+/// Daftar mengikuti milik [userId] (default: akun sendiri).
+class FollowingPage extends StatefulWidget {
+  const FollowingPage({super.key, this.userId});
 
+  final String? userId;
 
+  @override
+  State<FollowingPage> createState() => _FollowingPageState();
+}
 
-class FollowingPage extends StatelessWidget {
+class _FollowingPageState extends State<FollowingPage> {
+  late Future<List<Map<String, dynamic>>> _data = _ambil();
 
-  const FollowingPage({super.key});
-
+  Future<List<Map<String, dynamic>>> _ambil() =>
+      daftarFollow(widget.userId ?? db.auth.currentUser!.id, 'mengikuti');
 
   @override
   Widget build(BuildContext context) {
-
-
     return Scaffold(
-
-
-
-      backgroundColor:
-      tautikaBackground,
-
-
-
-
+      backgroundColor: tautikaBackground,
       appBar: AppBar(
-
-
-        backgroundColor:
-        Colors.white,
-
-
-        foregroundColor:
-        const Color(0xff1F2937),
-
-
-        elevation:0,
-
-
-
-        title:
-
-        const Text(
-
-          "Following",
-
-          style:
-
-          TextStyle(
-
-            fontWeight:
-            FontWeight.bold,
-
-          ),
-
-        ),
-
-
-
+        backgroundColor: Colors.white,
+        foregroundColor: tautikaInk,
+        elevation: 0,
+        title: const Text('Mengikuti',
+            style: TextStyle(fontWeight: FontWeight.bold, color: tautikaInk)),
       ),
-
-
-
-
-
-      body:
-
-
-      Padding(
-
-
-        padding:
-
-        const EdgeInsets.all(16),
-
-
-
-        child:
-
-
-        Column(
-
-
-
-          children:[
-
-
-
-
-            followingCard(
-
-              context,
-
-              "Nadrina",
-
-              "@nadrinaa",
-
-              "Informatika - 5D",
-
-            ),
-
-
-
-
-            followingCard(
-
-              context,
-
-              "Althaf",
-
-              "@althaf",
-
-              "Informatika - 5D",
-
-            ),
-
-
-
-
-            followingCard(
-
-              context,
-
-              "Akmal",
-
-              "@akmal",
-
-              "Informatika - 5D",
-
-            ),
-
-            followingCard(
-
-              context,
-
-              "Stevani",
-
-              "@tepani",
-
-              "Informatika - 5D",
-
-            ),
-
-
-
-          ],
-
-
-
-        ),
-
-
-
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _data,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) return Center(child: Text(pesanError(snap.error!)));
+          final list = snap.data ?? [];
+          if (list.isEmpty) {
+            return const Center(
+              child: Text('Belum ada data.', style: TextStyle(color: tautikaMuted)),
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              for (final u in list)
+                BarisPengguna(
+                  key: ValueKey(u['user_id']),
+                  data: u,
+                  onKembali: () => setState(() => _data = _ambil()),
+                ),
+            ],
+          );
+        },
       ),
-
-
-
     );
-
-
   }
-
-
-
-
-
-
-
-
-  Widget followingCard(
-
-
-      BuildContext context,
-
-
-      String nama,
-
-
-      String username,
-
-
-      String jurusan,
-
-
-      ){
-
-
-
-    return GestureDetector(
-
-
-
-      onTap:(){
-
-
-
-        Navigator.push(
-
-
-
-          context,
-
-
-
-          MaterialPageRoute(
-
-
-
-            builder:(context)
-
-
-
-            => OtherProfilePage(
-
-
-
-              nama:
-              nama,
-
-
-
-              username:
-              username,
-
-
-
-              jurusan:
-              jurusan,
-
-
-
-            ),
-
-
-
-          ),
-
-
-
-        );
-
-
-
-      },
-
-
-
-
-      child:
-
-
-
-      Container(
-
-
-
-        margin:
-
-
-        const EdgeInsets.only(
-
-
-          bottom:12,
-
-
-        ),
-
-
-
-
-
-        padding:
-
-
-        const EdgeInsets.all(15),
-
-
-
-
-
-        decoration:
-
-
-        BoxDecoration(
-
-
-
-          color:
-
-          Colors.white,
-
-
-
-          borderRadius:
-
-
-          BorderRadius.circular(15),
-
-
-
-        ),
-
-
-
-
-
-        child:
-
-
-        Row(
-
-
-
-          children:[
-
-
-
-
-            Container(
-
-
-
-              width:
-              55,
-
-
-
-              height:
-              55,
-
-
-
-
-              decoration:
-
-
-              BoxDecoration(
-
-
-
-                shape:
-
-                BoxShape.circle,
-
-
-
-                color:
-
-                Colors.white,
-
-
-
-                border:
-
-
-                Border.all(
-
-
-
-                  color:
-
-                  tautikaBlue,
-
-
-
-                  width:2,
-
-
-
-                ),
-
-
-
-              ),
-
-
-
-
-
-              child:
-
-
-              const Icon(
-
-
-
-                Icons.person_rounded,
-
-
-
-                color:
-
-                tautikaBlue,
-
-
-
-              ),
-
-
-
-            ),
-
-
-
-
-
-            const SizedBox(
-
-
-              width:15,
-
-
-            ),
-
-
-
-
-
-
-            Column(
-
-
-
-              crossAxisAlignment:
-
-
-              CrossAxisAlignment.start,
-
-
-
-
-              children:[
-
-
-
-
-                Text(
-
-
-
-                  nama,
-
-
-
-                  style:
-
-
-                  const TextStyle(
-
-
-
-                    fontWeight:
-
-                    FontWeight.bold,
-
-
-
-                    fontSize:17,
-
-
-
-                  ),
-
-
-
-                ),
-
-
-
-
-
-
-                Text(
-
-
-
-                  username,
-
-
-
-                  style:
-
-
-                  const TextStyle(
-
-
-
-                    color:
-
-                    tautikaMuted,
-
-
-
-                  ),
-
-
-
-                ),
-
-
-
-
-
-                Text(
-
-
-
-                  jurusan,
-
-
-
-                  style:
-
-
-                  const TextStyle(
-
-
-
-                    color:
-
-                    tautikaMuted,
-
-
-
-                  ),
-
-
-
-                ),
-
-
-
-
-
-              ],
-
-
-
-            ),
-
-
-
-
-          ],
-
-
-
-        ),
-
-
-
-      ),
-
-
-
-    );
-
-
-
-  }
-
-
-
 }
