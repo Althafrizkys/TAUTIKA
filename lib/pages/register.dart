@@ -45,7 +45,7 @@ class _RegisterPageState extends State<RegisterPage> {
     setState(() => _loading = true);
 
     try {
-      final res = await Supabase.instance.client.auth.signUp(
+      await Supabase.instance.client.auth.signUp(
         email: _emailController.text.trim(),
         password: _passwordController.text,
         data: {
@@ -55,17 +55,13 @@ class _RegisterPageState extends State<RegisterPage> {
         },
       );
 
+      // keluar dulu supaya user harus login manual setelah daftar
+      await Supabase.instance.client.auth.signOut();
       if (!mounted) return;
-      if (res.session == null) {
-        _pesan('Akun dibuat. Silakan login.');
-        Navigator.pop(context);
-        return;
-      }
-
-      _pesan('Registrasi berhasil!');
+      _pesan('Registrasi berhasil! Silakan login.');
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (context) => navbar()),
+        MaterialPageRoute(builder: (context) => const LoginPage()),
         (route) => false,
       );
     } on AuthException catch (e) {
