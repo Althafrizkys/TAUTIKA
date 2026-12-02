@@ -1,21 +1,62 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import '../helpers.dart';
 
 import 'edit_profile.dart';
 import 'followers.dart';
 import 'following.dart';
 import 'user_list.dart';
+import 'login.dart';
 
 
-class ProfilePage extends StatelessWidget {
-
+class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
 
-  
-  
+class _ProfilePageState extends State<ProfilePage> {
+  Map<String, dynamic>? _profil;
 
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
 
+  Future<void> _muat() async {
+    final uid = db.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final p = await db.from('profiles').select().eq('id', uid).maybeSingle();
+      if (mounted) setState(() => _profil = p);
+    } catch (_) {}
+  }
+
+  String get _nama => (_profil?['nama'] as String?) ?? 'Memuat...';
+
+  String get _username {
+    final u = _profil?['username'] as String?;
+    return u == null || u.isEmpty ? '' : '@$u';
+  }
+
+  String get _jurusanRole {
+    if (_profil == null) return '';
+    final jurusan = (_profil!['jurusan'] as String?) ?? 'Informatika';
+    final role = _profil!['role'] == 'dosen' ? 'Dosen' : 'Mahasiswa';
+    return '$jurusan • $role';
+  }
+
+  Future<void> _keluar() async {
+    await db.auth.signOut();
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+      (route) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -105,10 +146,10 @@ class ProfilePage extends StatelessWidget {
 
 
 
-          const Icon(
-
-            Icons.settings_rounded,
-
+          IconButton(
+            tooltip: 'Keluar',
+            icon: const Icon(Icons.logout_rounded),
+            onPressed: _keluar,
           ),
 
 
@@ -248,20 +289,10 @@ class ProfilePage extends StatelessWidget {
 
                       child:
 
-                      Icon(
-
-
-                        Icons.person_rounded,
-
-
-                        size:55,
-
-
-                        color:
-
-                        tautikaBlue,
-
-
+                      AvatarBulat(
+                        url: _profil?['avatar_url'] as String?,
+                        nama: _profil?['nama'] as String?,
+                        ukuran: 86,
                       ),
 
 
@@ -282,10 +313,8 @@ class ProfilePage extends StatelessWidget {
 
 
 
-                    const Text(
-
-
-                      "Kelompok 4",
+                    Text(
+                      _nama,
 
 
 
@@ -320,10 +349,8 @@ class ProfilePage extends StatelessWidget {
 
 
 
-                    const Text(
-
-
-                      "@kelompok4jaya",
+                    Text(
+                      _username,
 
 
 
@@ -342,10 +369,8 @@ class ProfilePage extends StatelessWidget {
 
 
 
-                    const Text(
-
-
-                      "Informatika - 5D",
+                    Text(
+                      _jurusanRole,
 
 
 
@@ -549,25 +574,14 @@ class ProfilePage extends StatelessWidget {
 
 
 
-                        onPressed:(){
-
-
-
-                          Navigator.push(
-
+                        onPressed: () async {
+                          final berubah = await Navigator.push(
                             context,
-
                             MaterialPageRoute(
-
-                              builder:(context)
-
-                              => const EditProfilePage(),
-
+                              builder: (context) => const EditProfilePage(),
                             ),
-
                           );
-
-
+                          if (berubah == true) _muat();
                         },
 
 
