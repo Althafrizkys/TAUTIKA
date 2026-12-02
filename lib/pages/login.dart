@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tautika/app_colors.dart';
 import 'package:tautika/pages/register.dart';
 import 'package:tautika/navbar.dart';
@@ -17,6 +18,7 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordController = TextEditingController();
 
   bool _sembunyikanPassword = true;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -25,16 +27,47 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _masuk() {
-    if (!_formKey.currentState!.validate()) return;
+  void _pesan(String teks) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
+  }
 
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (context) => navbar(),
-      ),
-      (route) => false,
-    );
+  Future<void> _masuk() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _loading = true);
+    final supabase = Supabase.instance.client;
+
+    try {
+      var email = _emailController.text.trim();
+
+      // kalau yang diketik NIM, cari emailnya dulu
+      if (!email.contains('@')) {
+        final hasil =
+            await supabase.rpc('email_dari_nim', params: {'p_nim': email});
+        if (hasil == null) {
+          _pesan('NIM tidak ditemukan');
+          return;
+        }
+        email = hasil as String;
+      }
+
+      await supabase.auth.signInWithPassword(
+        email: email,
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => navbar()),
+        (route) => false,
+      );
+    } on AuthException {
+      _pesan('Email/NIM atau password salah');
+    } catch (_) {
+      _pesan('Terjadi kesalahan, cek koneksi internet');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   InputDecoration _dekorasiInput({
@@ -252,7 +285,7 @@ class _LoginPageState extends State<LoginPage> {
                     width: double.infinity,
                     height: 49,
                     child: ElevatedButton(
-                      onPressed: _masuk,
+                      onPressed: _loading ? null : _masuk,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: tautikaBlue,
                         foregroundColor: Colors.white,

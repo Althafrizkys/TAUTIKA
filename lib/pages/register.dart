@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tautika/app_colors.dart';
 import 'package:tautika/pages/login.dart';
 import 'package:tautika/navbar.dart';
@@ -22,6 +23,8 @@ class _RegisterPageState extends State<RegisterPage> {
 
   bool _sembunyikanPassword = true;
   bool _sembunyikanKonfirmasi = true;
+  bool _loading = false;
+  String _role = 'mahasiswa';
 
   @override
   void dispose() {
@@ -33,24 +36,50 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  void _daftar() {
+  void _pesan(String teks) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
+  }
+
+  Future<void> _daftar() async {
     if (!_formKey.currentState!.validate()) return;
+    setState(() => _loading = true);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Registrasi berhasil disimulasikan.',
-        ),
-      ),
-    );
+    try {
+      final res = await Supabase.instance.client.auth.signUp(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        data: {
+          'nama': _namaController.text.trim(),
+          'nim': _nimController.text.trim(),
+          'role': _role,
+        },
+      );
 
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (context) => navbar(),
-      ),
-      (route) => false,
-    );
+      if (!mounted) return;
+      if (res.session == null) {
+        _pesan('Akun dibuat. Silakan login.');
+        Navigator.pop(context);
+        return;
+      }
+
+      _pesan('Registrasi berhasil!');
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => navbar()),
+        (route) => false,
+      );
+    } on AuthException catch (e) {
+      if (e.message.contains('Database error') ||
+          e.message.contains('already registered')) {
+        _pesan('Email atau NIM sudah terdaftar');
+      } else {
+        _pesan(e.message);
+      }
+    } catch (_) {
+      _pesan('Terjadi kesalahan, cek koneksi internet');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   InputDecoration _dekorasiInput({
@@ -231,6 +260,17 @@ class _RegisterPageState extends State<RegisterPage> {
 
                 const SizedBox(height: 13),
 
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'mahasiswa', label: Text('Mahasiswa')),
+                    ButtonSegment(value: 'dosen', label: Text('Dosen')),
+                  ],
+                  selected: {_role},
+                  onSelectionChanged: (s) => setState(() => _role = s.first),
+                ),
+
+                const SizedBox(height: 13),
+
                 // Password
                 TextFormField(
                   controller: _passwordController,
@@ -311,7 +351,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   width: double.infinity,
                   height: 49,
                   child: ElevatedButton(
-                    onPressed: _daftar,
+                    onPressed: _loading ? null : _daftar,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: tautikaBlue,
                       foregroundColor: Colors.white,

@@ -1,0 +1,4 @@
+1. Salin folder "lib" dari zip ini ke folder project tautika (timpa file yang sama:
+   login.dart, register.dart, splash.dart). JANGAN timpa main.dart kamu.
+2. Jalankan isi supabase/auth_tambahan.sql di Supabase (SQL Editor -> New query -> Run).
+3. flutter run ulang.

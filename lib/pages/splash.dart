@@ -2,6 +2,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tautika/pages/login.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tautika/navbar.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -32,7 +34,9 @@ class _SplashPageState extends State<SplashPage> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (context) => const LoginPage(),
+        builder: (context) => Supabase.instance.client.auth.currentSession != null
+            ? navbar()
+            : const LoginPage(),
       ),
     );
   }
